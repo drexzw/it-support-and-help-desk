@@ -1,32 +1,29 @@
-# Lab 002 — Windows Update Troubleshooting Findings
+# Lab 002 — Windows Update Troubleshooting (Error 0x80240438)
 
-## 1. Case Summary
+A read-only investigation of a Windows 11 laptop whose Windows Update kept failing to check for updates. I collected evidence from the event log and the Windows Update log, ruled out proxy and network problems where I could, and retested. The issue stopped reproducing on its own, so the root cause stays **undetermined** and no repair was claimed.
+
+## Summary
 
 | Field | Details |
 |---|---|
-| Case | Windows Update synchronization failure |
-| Device | Lenovo Windows 11 laptop |
-| OS | Windows 11 Home |
-| OS build | 26300.9974 |
-| Initial error | 0x80240438 |
-| Initial failure date | December 3, 2026 |
-| Retest date | December 5, 2026 |
-| Final status | Successful retest |
+| Problem | Windows Update failed to check for updates |
+| Error code | `0x80240438` (Event ID 25) |
+| Failures visible in the log | November 22, November 24 and December 3, 2026 |
+| Retest | December 5, 2026 |
+| Result | Update searches succeeded on retest |
 | Root cause | Undetermined |
+| Changes made to the system | None. Every command was read-only |
+| Device | Lenovo Windows 11 Home laptop. Hardware and build details are in [Lab 001](../001-windows-endpoint-assessment/README.md); not pictured in this lab |
 
-### Reported Behavior
-
-Windows Update displayed an available update while the Windows Update Operational log recorded repeated synchronization failures.
-
-The investigation focused on determining whether the issue could be associated with proxy configuration, update policies, network connectivity, Windows Update services, or the update service endpoint.
+**Evidence labels used below:** a section marked *Screenshot* is backed by an image in this lab. Anything marked *Not pictured* comes from my notes in [`findings.md`](findings.md) and [`commands.md`](commands.md), with no screenshot to back it.
 
 ---
 
-## 2. Initial Evidence
+## What I Did, Step by Step
 
-### Windows Update Operational Log
+### Step 1 — Confirm the error in the Windows Update event log
 
-The following command was used to retrieve recent error events:
+I queried the Windows Update Operational log for error-level events.
 
 ```powershell
 Get-WinEvent -FilterHashtable @{
@@ -37,29 +34,13 @@ Select-Object TimeCreated, Id, LevelDisplayName, Message |
 Format-List
 ```
 
-**Observation:**
+![PowerShell output listing repeated Event ID 25 errors, "Windows Update failed to check for updates with error 0x80240438", dated November 22, November 24 and December 3, 2026](screenshots/01-event-log-errors/01-operational-log-event-25-errors.png)
 
-Repeated Event ID 25 failures were identified.
+*Screenshot.* Every event shown is Event ID 25 with the message "Windows Update failed to check for updates with error 0x80240438." The failures appear on three separate days, often a few seconds apart (for example 2:24:30 PM and 2:24:38 PM on December 3). The wording points to a failed *check for updates*, not a failed installation. This is a view of the ten most recent error events, so it does not show every failure.
 
-The reported error was:
+### Step 2 — Read the detailed Windows Update log
 
-`0x80240438`
-
-The most recent failure in the reviewed output occurred on December 3, 2026, at approximately 2:24 PM.
-
-**Interpretation:**
-
-The error was associated with Windows Update synchronization. The evidence did not establish that an update installation had failed.
-
-### Windows Update Log Analysis
-
-Generated a readable Windows Update log:
-
-```powershell
-Get-WindowsUpdateLog -LogPath "$env:USERPROFILE\Desktop\WindowsUpdate.log"
-```
-
-Searched for the error and surrounding entries:
+I searched the readable `WindowsUpdate.log` for the error code, with four lines of context on each side.
 
 ```powershell
 Select-String `
@@ -69,230 +50,55 @@ Select-String `
 Select-Object -Last 10
 ```
 
-**Important observations:**
+![WindowsUpdate.log search results showing FAILED entries for Sync of Updates, SyncServerUpdatesInternal and Synchronize with code 80240438](screenshots/02-windows-update-log/01-windowsupdate-log-sync-failure.png)
 
-- `SyncUpdates_WithRecovery` failed.
-- `SyncServerUpdatesInternal` failed.
-- `Synchronize` returned `0x80240438`.
-- Windows recorded recovery and retry information.
-- The synchronization operation ended with the same error.
-- The log recorded 99 updates evaluated during the scan operation, but synchronization still failed.
+*Screenshot.* What the log excerpt shows:
 
-The service URL recorded in the log was:
+- `Sync of Updates`, `SyncServerUpdatesInternal` and `Synchronize` all recorded `*FAILED* [80240438]`.
+- The scan line (`ScanQOS`) shows a `DeltaScan` against `https://tas02.cws.update.microsoft.com/ClientWebService/client.asmx`, with `NumberOfUpdatesEvaluated = 99` and `NumberOfNewUpdatesFromServiceSync = 0`.
+- The retry information lists several attempts, with `IsSystemProxy` set to both `true` and `false`.
+- The search ended with `Result code = 0x80240438` and `Updates found = 0`, and "All federated searches" finished with `Succeeded = 0`.
 
-`https://tas02.cws.update.microsoft.com/ClientWebService/client.asmx`
+The excerpt shows *where* the scan failed but not *why*. It does not reveal a specific HTTP, TLS or network cause.
 
-**Interpretation:**
+*Not pictured:* the `Get-WindowsUpdateLog` command used to generate the readable log.
 
-The failure occurred during the synchronization process. The retry information showed that Windows attempted multiple request paths, but the excerpt did not expose a definitive underlying HTTP, TLS, or network cause.
-
----
-
-## 3. Proxy Configuration
-
-### WinHTTP Proxy
-
-Command:
+### Step 3 — Check for a proxy
 
 ```powershell
 netsh winhttp show proxy
 ```
-
-Result:
-
-`Direct access (no proxy server).`
-
-### Current User Internet Settings
-
-Command:
 
 ```powershell
 Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings" |
 Select-Object ProxyEnable, ProxyServer, AutoConfigURL
 ```
 
-Result:
+![PowerShell showing WinHTTP direct access with no proxy server, and ProxyEnable 0 with empty ProxyServer and AutoConfigURL](screenshots/03-proxy-check/01-winhttp-and-user-proxy-settings.png)
 
-- `ProxyEnable`: 0
-- `ProxyServer`: Empty
-- `AutoConfigURL`: Empty
+*Screenshot.* WinHTTP reports "Direct access (no proxy server)." For the current user, `ProxyEnable` is `0` and `ProxyServer` and `AutoConfigURL` are empty. No manually configured proxy was found in these settings. This does not rule out a proxy or filter elsewhere on the network.
 
-**Finding:**
+### Step 4 — Test DNS and TCP connectivity
 
-No configured WinHTTP or current-user proxy was identified.
-
-**Interpretation:**
-
-A manually configured proxy was not evident in the inspected settings. This does not rule out every possible network-level proxy or filtering mechanism.
-
----
-
-## 4. Windows Update Policy Inspection
-
-Commands:
+I tested name resolution and a TCP connection on port 443 as separate checks.
 
 ```powershell
-$path = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate"
-
-Get-ItemProperty $path -ErrorAction SilentlyContinue |
-Select-Object WUServer, WUStatusServer, DoNotConnectToWindowsUpdateInternetLocations
+Resolve-DnsName download.windowsupdate.com
+Test-NetConnection download.windowsupdate.com -Port 443
+Test-NetConnection www.microsoft.com -Port 443
 ```
 
-```powershell
-Get-ItemProperty "$path\AU" -ErrorAction SilentlyContinue |
-Select-Object UseWUServer, NoAutoUpdate
-```
+![PowerShell showing download.windowsupdate.com resolving through a CNAME chain to IPv6 and IPv4 addresses, and TcpTestSucceeded True for download.windowsupdate.com and www.microsoft.com on port 443](screenshots/04-network-connectivity/01-dns-resolution-and-tcp-443-tests.png)
 
-**Observation:**
+*Screenshot.* `download.windowsupdate.com` resolved through a chain of CNAME records (`delivery.microsoft.com`, then `trafficmanager.net`, then `fastly.net`) to both an IPv6 and an IPv4 address. `TcpTestSucceeded : True` for `download.windowsupdate.com` and `www.microsoft.com` on port 443, over the Wi-Fi interface.
 
-Neither query returned configured values.
+These results show basic name resolution and TCP reachability worked for the endpoints tested. They do not prove the full Windows Update exchange works.
 
-**Finding:**
+*Not pictured:* DNS and TCP tests against `tas02.cws.update.microsoft.com`, the endpoint named in the log.
 
-No values were found for the inspected WSUS and Windows Update policy settings.
+### Step 5 — Retest Windows Update
 
-**Interpretation:**
-
-The inspected registry policy settings did not indicate an obvious WSUS redirection or update restriction.
-
-This does not rule out all possible policy sources.
-
----
-
-## 5. Network Connectivity Tests
-
-### DNS Resolution
-
-Tested Microsoft update endpoints, including:
-
-- `download.windowsupdate.com`
-- `tas02.cws.update.microsoft.com`
-
-**Observation:**
-
-DNS resolution succeeded for the tested endpoints.
-
-The Windows Update service endpoint resolved through its recorded CNAME chain to Microsoft infrastructure.
-
-### TCP Connectivity
-
-Command:
-
-```powershell
-Test-NetConnection tas02.cws.update.microsoft.com -Port 443
-```
-
-**Observation:**
-
-TCP connectivity to port 443 succeeded.
-
-Additional testing of `download.windowsupdate.com` also showed successful TCP connectivity.
-
-**Finding:**
-
-The tested endpoints were reachable over TCP port 443 at the time of testing.
-
-**Interpretation:**
-
-Basic DNS resolution and TCP connectivity were working during the investigation.
-
-These tests do not establish that every Windows Update service request or endpoint is functioning correctly.
-
----
-
-## 6. Windows Update Service Inspection
-
-Command:
-
-```powershell
-Get-Service wuauserv, bits, DoSvc |
-Select-Object Name, Status, StartType
-```
-
-Results:
-
-| Service | Status | Startup Type |
-|---|---|---|
-| BITS | Stopped | Manual |
-| DoSvc | Running | Automatic |
-| wuauserv | Stopped | Manual |
-
-**Finding:**
-
-BITS and Windows Update were stopped at the time of inspection, while Delivery Optimization was running.
-
-**Interpretation:**
-
-The stopped services were configured for Manual startup. Their state alone does not establish a fault because Windows can start services when required.
-
-No service configuration changes were made.
-
----
-
-## 7. HTTPS Endpoint Test
-
-A read-only HTTPS request was sent to the Windows Update Client Web Service endpoint.
-
-Command:
-
-```powershell
-try {
-    $response = Invoke-WebRequest `
-        -Uri "https://tas02.cws.update.microsoft.com/ClientWebService/client.asmx" `
-        -Method Get `
-        -UseBasicParsing `
-        -TimeoutSec 20
-
-    "HTTP Status: $([int]$response.StatusCode)"
-}
-catch {
-    if ($_.Exception.Response) {
-        "HTTP Status: $([int]$_.Exception.Response.StatusCode)"
-        "HTTP connection reached the server, but the request was not accepted."
-    }
-    else {
-        "Connection error: $($_.Exception.Message)"
-    }
-}
-```
-
-Result:
-
-`HTTP Status: 400`
-
-**Finding:**
-
-An HTTP 400 response was received from the endpoint.
-
-**Interpretation:**
-
-The server returned an HTTP response to the test request. The simple GET request was not accepted.
-
-This test did not reproduce the Windows Update client's expected service request and cannot establish that the complete Windows Update transaction works.
-
----
-
-## 8. Windows Update Retest
-
-On December 5, 2026, Windows Update was checked again.
-
-### Settings Observation
-
-Windows Update displayed:
-
-`You're up to date`
-
-It also displayed:
-
-`2026-11 Preview Update (KB5132057) (26300.10075) is available.`
-
-The preview update was offered separately with a Download & install option.
-
-The preview update was not manually installed during this investigation.
-
-### Operational Event Log
-
-Command:
+On December 5 I checked Windows Update again, then reviewed the last two hours of the Operational log.
 
 ```powershell
 Get-WinEvent -FilterHashtable @{
@@ -303,74 +109,75 @@ Select-Object TimeCreated, Id, LevelDisplayName, Message |
 Format-List
 ```
 
-Observed events:
+![Windows Update settings showing "You're up to date", last checked today at 3:16 PM, with the 2026-11 Preview Update KB5132057 offered separately with a Download & install option](screenshots/05-retest/01-settings-up-to-date-preview-update-offered.png)
 
-| Time | Event ID | Message |
-|---|---:|---|
-| 2:19:49 PM | 26 | Windows Update successfully found 1 update |
-| 2:19:49 PM | 26 | Windows Update successfully found 4 updates |
-| 2:20:06 PM | 41 | An update was downloaded |
-| 3:16:14 PM | 26 | Windows Update successfully found 0 updates |
-| 3:16:24 PM | 26 | Windows Update successfully found 4 updates |
+*Screenshot.* Windows Update reports "You're up to date," last checked at 3:16 PM. The 2026-11 Preview Update (KB5132057) is offered separately with a **Download & install** option. I did not install it as part of this lab.
 
-A separate inspection of Event ID 41 confirmed:
+![PowerShell showing Event ID 26 successful update searches at 2:19:49 PM and 3:16 PM, and Event ID 41 "An update was downloaded" at 2:20:06 PM](screenshots/05-retest/02-operational-log-successful-searches.png)
 
-`An update was downloaded.`
+*Screenshot.*
 
-The event did not identify the downloaded update.
+| Time (Dec 5) | Event ID | Level | Message |
+|---|---:|---|---|
+| 2:19:49 PM | 26 | Information | Windows Update successfully found 1 updates |
+| 2:19:49 PM | 26 | Information | Windows Update successfully found 4 updates |
+| 2:20:06 PM | 41 | Information | An update was downloaded |
+| 3:16:14 PM | 26 | Information | Windows Update successfully found 0 updates |
+| 3:16:24 PM | 26 | Information | Windows Update successfully found 4 updates |
 
-**Finding:**
-
-Windows Update successfully completed subsequent update searches on December 5.
-
-**Interpretation:**
-
-The original synchronization failure was not reproduced during the retest.
-
-The successful searches indicate that Windows Update was functioning sufficiently to discover updates at the time of retesting. They do not establish why the December 3 failure occurred.
+The 3:16 PM searches match the "Last checked" time in Settings. All five events returned are Information level, and none are errors. Event ID 41 does not say which update was downloaded.
 
 ---
 
-## 9. Final Findings
+## Checks Recorded in Notes Only (Not Pictured)
 
-| Investigation area | Result |
-|---|---|
-| Windows Update synchronization | Historical failure observed |
-| Proxy configuration | No configured proxy found |
-| WSUS policy inspection | No relevant values found |
-| DNS resolution | Successful for tested endpoints |
-| TCP connectivity | Successful for tested endpoints |
-| Windows Update services | No confirmed service fault |
-| HTTPS endpoint test | HTTP 400 response |
-| Windows Update retest | Successful |
-| Original root cause | Undetermined |
+I ran these checks too, but there are no screenshots for them. The results below come from my lab notes, so treat them as unverified by image.
 
-### Final Conclusion
+| Check | Result in notes | Details |
+|---|---|---|
+| Windows Update policy registry keys (WSUS, `NoAutoUpdate`) | No values configured | [`commands.md`](commands.md), section 5 |
+| Service status for `wuauserv`, `bits`, `DoSvc` | `wuauserv` and `bits` Stopped (Manual), `DoSvc` Running (Automatic). Not treated as a fault on its own | [`commands.md`](commands.md), section 6 |
+| HTTPS GET to the `tas02` service endpoint | HTTP 400 | [`commands.md`](commands.md), section 9 |
+| Separate Event ID 41 lookup | "An update was downloaded." with no update name | [`commands.md`](commands.md), section 11 |
 
-The endpoint experienced a Windows Update synchronization failure on December 3, 2026, returning error `0x80240438`.
-
-The investigation did not identify a confirmed proxy, policy, DNS, TCP connectivity, or Windows Update service configuration problem.
-
-On December 5, Windows Update successfully completed subsequent update searches.
-
-No repair or configuration changes were performed.
-
-**Final status: Successful retest — root cause undetermined.**
-
-### Recommended Follow-up
-
-- Monitor Windows Update for recurrence.
-- If the error returns, capture fresh Windows Update Operational events and readable log entries.
-- Compare the new failure timestamp with network and service activity.
-- Investigate the underlying service response before considering repair operations.
+The HTTP 400 came from a plain GET request, not a real Windows Update client request, so it says little about whether the service works.
 
 ---
 
-## 10. Investigation Limitations
+## Conclusion
+
+Windows Update repeatedly failed to check for updates with `0x80240438`. The proxy settings I could see, DNS and TCP reachability to the endpoints I could screenshot, and the retest all came back clean, and the later update searches succeeded. I did not identify what caused the earlier failures, and I did not claim a fix, because an issue that stops reproducing is not the same as an issue that was repaired.
+
+**Final status: Successful retest. Root cause undetermined.**
+
+### Limitations
 
 - The original failure was not reproduced under controlled conditions.
-- The exact underlying cause of `0x80240438` was not identified.
-- Successful TCP connectivity does not prove that all Windows Update service operations succeed.
-- The HTTP 400 response came from a basic GET test, not a complete Windows Update client request.
-- Event ID 41 did not identify the downloaded update.
-- No system repair, registry modification, cache deletion, or service configuration change was performed.
+- A successful TCP connection does not prove the whole update exchange works.
+- The Step 1 view covers only the ten most recent error events.
+- Only part of the checks are backed by screenshots (see the *Not pictured* section).
+- No repair was performed, so nothing here shows what would have fixed the problem.
+
+### Suggested follow-up
+
+- Monitor for recurrence.
+- If it returns, capture fresh Operational log events and `WindowsUpdate.log` entries straight away.
+- Compare the failure time with network and service activity before trying any repair.
+
+### Skills Demonstrated
+
+- Reading Windows Update errors from the event log with `Get-WinEvent`
+- Generating and searching `WindowsUpdate.log`
+- Checking proxy settings, then testing DNS and TCP separately
+- Separating what was observed from what was inferred
+- Reporting an unresolved issue honestly instead of claiming a fix
+
+---
+
+## Files in This Lab
+
+| File | Purpose |
+|---|---|
+| [`commands.md`](commands.md) | Every command used, with purpose and what to look for |
+| [`findings.md`](findings.md) | Full findings write-up |
+| `screenshots/` | Evidence, in stage folders `01` to `05` matching the steps above |
