@@ -1,75 +1,119 @@
 # Lab 001 — Technical Findings
 
+Detailed observations for the [lab README](README.md).
+
+**Evidence labels used in this file**
+
+* **Pictured:** visible in a screenshot in `screenshots/`.
+* **Not pictured:** recorded during the investigation but with no screenshot. Treat as notes, not proof.
+* **Reference knowledge:** general Windows knowledge, not something the screenshots show.
+
+The investigation was done after the fact. The screenshots were taken on December 3, 2026, using the history Windows keeps about the November 25 incident. Nothing was captured live.
+
+---
+
 ## 1. Incident Summary
 
-During a Windows endpoint assessment, Windows Reliability Monitor reported a hardware-related stability event.
-
-The reported problem was:
+Windows Reliability Monitor reported a hardware-related stability event. **Pictured:** `screenshots/03-reliability-monitor/01-livekernelevent-141-problem-details.png`
 
 | Property | Finding |
 |---|---|
-| Problem event | LiveKernelEvent |
-| Error code | 141 |
-| Dump file | `WATCHDOG-20261125-2038.dmp` |
-| Incident date | November 25, 2026 |
-| Affected subsystem under investigation | Intel UHD integrated graphics |
+| Problem | Hardware error |
+| Problem event name | `LiveKernelEvent` |
+| Error code | `141` |
+| Date | 11/25/2026 8:38 PM |
+| Status | Not reported |
+| Related files | `WATCHDOG-20261125-2038.dmp`, `sysdata.xml`, `WERInternalRequest.xml` |
 
-LiveKernelEvent 141 is associated with a graphics engine timeout. It is an indication of a graphics-related problem, but it does not independently establish physical GPU failure.
+All four problem parameters read as repeated `a` characters, so they gave nothing further to analyse.
 
-The investigation focused on identifying relevant system events around the incident.
+*Reference knowledge:* `LiveKernelEvent 141` is generally associated with a graphics engine timeout. That points toward a graphics-related problem, but it does not independently establish a physical GPU failure.
+
+The dump file was listed by Windows but its contents were not opened or analysed.
+
+The investigation focused on finding system events around the incident.
+
+---
 
 ## 2. Endpoint Baseline
+
+**Pictured:** `screenshots/01-endpoint-baseline/` (three screenshots)
 
 | Component | Finding |
 |---|---|
 | Manufacturer | Lenovo |
 | Model identifier | 82QD |
-| Processor | Intel Core i3-1215U |
-| RAM | 8 GB |
-| Graphics | Intel UHD integrated graphics |
-| Storage | 238 GB total |
+| Processor | 12th Gen Intel Core i3-1215U (1.20 GHz) |
+| RAM | 8.00 GB installed (7.73 GB usable) |
+| Graphics | Intel UHD Graphics (128 MB) |
+| Storage | 167 GB of 238 GB used (about 71 GB free, calculated) |
 | Operating system | Windows 11 Home |
 | Version | 26H2 |
 | Build | 26300.9974 |
-| Graphics driver | Intel Corporation, 32.0.101.7088 |
-| BIOS version | JKCN42WW |
-| BIOS release date | September 5, 2023 |
+| Windows installed on | 8/15/2025 |
+| System type | 64-bit, x64-based processor |
+| BIOS version | `JKCN42WW` |
+| BIOS release date | 9/5/2023 |
+
+### Note on the PowerShell product name
+
+`Get-ComputerInfo` reported `Windows 10 Home` with version `2009`, while Settings shows Windows 11 Home 26H2. The build number (26300) matches in both. Settings is treated as authoritative for the edition; the PowerShell product name appears to be a legacy label, not a second operating system.
 
 ### Baseline observations
 
-- Device Manager showed no warning icons during the assessment.
-- General system performance appeared normal during the inspection.
-- WhatsApp had numerous background processes despite infrequent use.
-- Reliability Monitor showed historical Windows Update warnings, an improper shutdown event and a hardware-related error.
-- Approximately 79 GB of storage was free at the time of assessment.
+* **Pictured:** no warning icons are visible in the part of the Device Manager tree that is shown. The list is cut off at *Universal Serial Bus controllers*, so this is not a check of every device. `screenshots/02-graphics-driver/01-device-manager-intel-uhd-driver-details.png`
+* **Not pictured:** general system performance appeared normal.
+* **Not pictured:** WhatsApp had numerous background processes despite infrequent use.
+* **Not pictured:** Reliability Monitor's stability graph showed historical Windows Update warnings, an improper shutdown event and a hardware-related error. Only the hardware error's details are pictured.
 
 These observations describe the endpoint at the time of inspection. They do not independently explain the graphics timeout.
 
-## 3. Reliability Monitor Findings
+---
 
-Reliability Monitor reported:
+## 3. Graphics Driver
 
-**Problem Event Name:** `LiveKernelEvent`
+**Pictured:** `screenshots/02-graphics-driver/01-device-manager-intel-uhd-driver-details.png`
 
-**Code:** `141`
+| Property | Value |
+|---|---|
+| Provider | Intel Corporation |
+| Version | 32.0.101.7088 |
+| Driver date | 7/6/2026 (July 6, 2026) |
+| Digital signer | Microsoft Windows Hardware Compatibility Publisher |
 
-**Dump file:** `WATCHDOG-20261125-2038.dmp`
-
-The event was treated as a graphics-related timeout requiring further investigation.
-
-The Intel UHD integrated graphics driver was identified as:
-
-- Provider: Intel Corporation
-- Version: 32.0.101.7088
-- Driver date: July 6, 2026
+**Roll Back Driver** is greyed out, so no earlier driver version is available to roll back to.
 
 The driver information was recorded for reference. No driver update or rollback was performed.
+
+---
 
 ## 4. Event Viewer Findings
 
 The Windows System log was inspected around the incident.
 
-### Relevant events
+### Pictured: HAL Event ID 21
+
+`screenshots/04-event-viewer/01-hal-event-21-xml-details.png`
+
+| Field | Value |
+|---|---|
+| Provider | `Microsoft-Windows-HAL` |
+| Event ID | `21` |
+| Level | `2` (Error) |
+| Time created | `2026-11-26T03:38:58Z` (UTC), which is 8:38:58 PM local time on November 25 (UTC−7) |
+| Status | `3221225473`, which is `0xC0000001` in hexadecimal |
+
+The log view was filtered to Critical, Error and Warning events.
+
+### Not pictured: the readable message and the surrounding events
+
+The readable (Friendly View) message for Event 21 was recorded as:
+
+> The hardware real-time clock was not set because evaluation of the ACPI Time and Alarm Device method failed.
+
+This indicates that an ACPI clock operation was unsuccessful. The event occurred close to the Modern Standby transition, but the evidence does not establish that it caused the graphics timeout.
+
+Other events recorded in the same period (**not pictured**):
 
 | Local time | Provider | Event ID | Observation |
 |---|---|---:|---|
@@ -78,124 +122,118 @@ The Windows System log was inspected around the incident.
 | 8:38:52 PM | WindowsUpdateClient | 44 | Update download activity |
 | 8:38:56 PM | Kernel-General | 24 | Time-zone information refreshed |
 | 8:38:58 PM | Kernel-General | 1 | System time change recorded |
-| 8:38:58 PM | Microsoft-Windows-HAL | 21 | ACPI clock operation failure |
 | 8:39 PM | Kernel-Power | 172 | Standby connectivity state changed |
 | 8:40:15 PM | Kernel-Power | 507 | System exiting Modern Standby |
 
-Additional Wi-Fi driver information events were present during the period.
+Additional Wi-Fi driver information events were present during the period. Windows Update events later in the window included successful Microsoft Store application updates.
 
-Windows Update events later in the window included successful Microsoft Store application updates.
+A filter of the System log for Display, Intel, `igfx`, `DxgKrnl` and Kernel-PnP providers between 8:30 PM and 8:50 PM returned no matching events (**not pictured**).
 
-No matching events were returned when filtering the System log for Display, Intel, igfx, DxgKrnl and Kernel-PnP providers between 8:30 PM and 8:50 PM.
-
-### ACPI error details
-
-The HAL Event ID 21 reported:
-
-> The hardware real-time clock was not set because evaluation of the ACPI Time and Alarm Device method failed.
-
-Status:
-
-`0xC0000001`
-
-This indicates that the ACPI clock operation was unsuccessful.
-
-The event occurred close to the Modern Standby transition, but the evidence does not establish that it caused the graphics timeout.
+---
 
 ## 5. Modern Standby Findings
 
-The following command was used:
+### Available sleep states
+
+**Pictured:** `screenshots/05-modern-standby/01-powercfg-available-sleep-states.png`
 
 ```powershell
 powercfg /a
 ```
 
-Available power states:
+* Available: Standby (S0 Low Power Idle) Network Connected, Hibernate, Fast Startup.
+* Not available: Standby S1, S2 and S3. The output says the firmware does not support them, and that they are disabled when S0 low power idle is supported.
+* Hybrid Sleep: the output says Standby (S3) is not available and that the hypervisor does not support this standby state.
 
-- Standby (S0 Low Power Idle) Network Connected
-- Hibernate
-- Fast Startup
+The laptop uses Modern Standby (S0 Low Power Idle) rather than the older S3 sleep.
 
-S1, S2 and S3 were unavailable.
+### Last wake
 
-The following command was also executed:
+**Not pictured:**
 
 ```powershell
 powercfg /lastwake
 ```
 
-Result:
-
 ```text
 Wake History Count - 0
 ```
 
-This provided no recorded wake event to investigate.
+This provided no recorded wake event to investigate. The command used to generate the SleepStudy report is also not pictured.
 
 ### SleepStudy session 385
 
-The SleepStudy report identified the following session:
+**Pictured:** `screenshots/05-modern-standby/02-sleepstudy-session-385-battery-and-reasons.png` and `03-sleepstudy-session-385-system-event-log.png`
 
 | Property | Value |
 |---|---|
 | Session ID | 385 |
-| Start time | November 25, 2026, 8:38:47 PM |
-| Duration | 9 seconds |
+| Start time | 2026-11-25 20:38:47 |
+| Duration | 0:00:09 (9 seconds) |
 | State | Screen Off |
 | Entry reason | Video Idle Timeout |
 | Exit reason | Transition To Sleep |
-| Battery remaining at entry | 86% |
+| Battery at start | 86% |
+| Remaining charge at entry / exit | 36,090 mWh / 36,060 mWh (full charge capacity 41,950 mWh) |
+| Power supply present | No, at entry and at exit |
 | Lid state | Opened |
-| External monitor | Not Connected |
+| External monitor | Not connected |
 | AC power | No |
+| Scenario Instance ID | 35 |
 
-The session confirms that the endpoint was operating on battery and entered a Screen Off phase before transitioning toward sleep.
+The session shows the endpoint was running on battery with the lid open and entered a Screen Off phase before transitioning toward sleep.
 
-Video Idle Timeout is a normal power-management reason for turning off the display. It is not proof of a graphics driver failure.
+*Video Idle Timeout* is a normal power-management reason for turning off the display. It is not proof of a graphics driver failure.
+
+---
 
 ## 6. Correlation of Findings
 
-The following observations occurred within the same short period:
+| Local time, Nov 25, 2026 | Observation | Evidence |
+|---|---|---|
+| 8:38 PM | Reliability Monitor records `LiveKernelEvent 141` | Pictured |
+| 8:38:47 PM | SleepStudy session 385 begins: Screen Off, Video Idle Timeout | Pictured |
+| 8:38:56 PM | Session 385 ends after 9 seconds, *Transition To Sleep* (start time plus duration) | Pictured, calculated |
+| 8:38:58 PM | HAL Event 21 error, status `0xC0000001` | Pictured (the ACPI description is not) |
 
-1. Windows entered Screen Off due to Video Idle Timeout.
-2. Windows proceeded toward Modern Standby.
-3. Event Viewer recorded an ACPI real-time clock operation failure.
-4. Reliability Monitor recorded a LiveKernelEvent 141 around the same incident period.
+These observations fall within about one minute of each other. This creates a temporal association between the graphics-related event and the power-state transition.
 
-This creates a temporal association between the graphics-related event and the power-state transition.
+**Temporal proximity alone does not establish causation.**
 
-However, temporal proximity alone does not establish causation.
+Possible areas requiring further investigation:
 
-Possible areas requiring further investigation include:
+* Intel UHD graphics driver behaviour during power-state transitions.
+* Lenovo firmware and ACPI power-management behaviour.
+* Other underlying graphics or system stability issues.
 
-- Intel UHD graphics driver behaviour during power-state transitions.
-- Lenovo firmware and ACPI power-management behaviour.
-- Other underlying graphics or system stability issues.
+These remain possible explanations, not confirmed findings.
 
-These remain possible explanations rather than confirmed findings.
+---
 
 ## 7. Root Cause Assessment
 
 **Status: Unconfirmed**
 
-The investigation identified a graphics-related timeout and a nearby ACPI error during a Modern Standby transition.
+The investigation identified a graphics-related event and a nearby HAL error during a Modern Standby transition.
 
 The available evidence is insufficient to determine whether the underlying cause was:
 
-- A graphics driver issue.
-- Firmware or ACPI power-management behaviour.
-- Another underlying hardware or software condition.
-- Two unrelated events occurring at approximately the same time.
+* A graphics driver issue.
+* Firmware or ACPI power-management behaviour.
+* Another underlying hardware or software condition.
+* Two unrelated events occurring at approximately the same time.
 
-No physical GPU failure was established.
+No physical GPU failure was established. The dump file was not analysed.
 
 No corrective changes were made because the root cause was not confirmed.
 
+---
+
 ## 8. Recommended Follow-up
 
-If the incident recurs, the following actions would be appropriate:
+If the incident recurs:
 
-1. Capture the new Reliability Monitor problem details and dump information.
+1. Capture the new Reliability Monitor problem details and dump file name.
 2. Inspect Windows Error Reporting details for the specific LiveKernelEvent.
 3. Check for relevant Intel graphics driver events and device errors.
 4. Review Lenovo firmware and graphics driver compatibility.
@@ -204,15 +242,17 @@ If the incident recurs, the following actions would be appropriate:
 
 Driver updates, rollbacks or BIOS changes should only be considered after reviewing compatibility and collecting sufficient evidence.
 
+---
+
 ## 9. Final Conclusion
 
-The endpoint assessment identified a LiveKernelEvent 141 associated with the Intel UHD integrated graphics subsystem.
+The endpoint assessment identified a `LiveKernelEvent 141` hardware error, which is generally associated with graphics engine timeouts.
 
-Further investigation revealed that the incident occurred around a Modern Standby transition, during which Windows also recorded an ACPI real-time clock operation failure.
+Further investigation showed that the incident occurred within about a minute of a Modern Standby screen-off session, and that Windows logged a HAL Event 21 error (described in the investigation notes as an ACPI real-time clock failure) 11 seconds after that session began.
 
-The investigation successfully established the endpoint baseline, identified the reported graphics-related error, examined relevant system events and reconstructed the surrounding power-state activity.
+The investigation established the endpoint baseline, identified the reported error, examined the relevant system events and reconstructed the surrounding power-state activity.
 
-However, the available evidence does not establish a definitive root cause or confirm a physical hardware fault.
+The available evidence does not establish a definitive root cause or confirm a physical hardware fault.
 
 The incident is therefore documented as an investigated but unresolved graphics-related endpoint stability issue.
 
