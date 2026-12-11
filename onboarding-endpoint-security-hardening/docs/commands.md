@@ -1,6 +1,6 @@
 # Command Reference — Onboarding & Endpoint Hardening
 
-Every command actually run during this lab, grouped by phase and in the order performed. This is a copy/paste reference; for the narrative (what each step was for, and what broke) see [`README.md`](README.md) and [`docs/troubleshooting.md`](docs/troubleshooting.md).
+Every command actually run during this lab, grouped by phase and in the order performed. This is a copy/paste reference; for the narrative (what each step was for, and what broke) see [`README.md`](../README.md) and [`troubleshooting.md`](troubleshooting.md).
 
 `<server-ip>` stands in for the endpoint's address — a placeholder, not a literal value to paste.
 
@@ -140,4 +140,4 @@ sudo chown -R jwill:jwill /home/jwill/.ssh
 sudo chmod 700 /home/jwill/.ssh
 sudo chmod 600 /home/jwill/.ssh/authorized_keys
 ```
-Final validation pass performed against the live `jwill` account (forced password change, password-reuse rejection, username-in-password rejection, `MaxAuthTries`/Fail2ban lockout) — see [`README.md`](README.md#14-final-endpoint-readiness-check--jwill-account) for the pass/fail detail on each.
+Final validation pass performed against the live `jwill` account (forced password change, password-reuse rejection, username-in-password rejection, `MaxAuthTries`/Fail2ban lockout) — see [`README.md`](../README.md#14-final-endpoint-readiness-check--jwill-account) for the pass/fail detail on each.

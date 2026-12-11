@@ -54,7 +54,7 @@ The new hire, **Jason Will** (`jwill`), was joining BarberPro's front-desk staff
 | Brute-force protection | `fail2ban`, `/etc/fail2ban/jail.local` |
 | Verification | `ss -tulpn`, `systemctl status`, `fail2ban-client status` |
 
-Every command run during the lab, grouped by phase, is in [`commands.md`](commands.md).
+Every command run during the lab, grouped by phase, is in [`docs/commands.md`](docs/commands.md).
 
 ---
 

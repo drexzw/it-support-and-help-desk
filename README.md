@@ -45,6 +45,20 @@ All of it is backed by 56 numbered screenshots, grouped by stage.
 | [DHCP / IP Configuration](dhcp-ip-configuration-and-troubleshooting-lab/) | A workstation has no working network configuration | Layered troubleshooting, `ipconfig`, DHCP release/renew, gateway and DNS checks |
 | [Linux User Management & File Permissions](linux-user-management-and-file-permissions/) | A new employee needs department access, and others must not have it | Users, groups, ownership, permissions, least privilege |
 | [Linux Onboarding & Endpoint Hardening](onboarding-endpoint-security-hardening/) | Prepare a Linux endpoint for a new hire with baseline security | SSH keys, UFW, Fail2ban, systemd; includes real fixes for an SSH socket issue and a Fail2ban conflict |
+| [Windows Endpoint Assessment & Incident Investigation](windows-endpoint-support/001-windows-endpoint-assessment/) | Reliability Monitor logged a hardware error on a Windows 11 laptop | Reliability Monitor, Event Viewer, power-state checks, telling coincidence in time from proof of cause. Root cause left unconfirmed; nothing on the machine was changed |
+| [Windows Update Troubleshooting (0x80240438)](windows-endpoint-support/002-windows-update-troubleshooting/) | Windows Update repeatedly failed to check for updates | Event log and Windows Update log analysis, read-only diagnostics, retesting. Root cause undetermined; no repair claimed |
+
+---
+
+## Reference and scenario write-ups
+
+These are written references and procedures. They were not performed against a live system, and each file says so.
+
+| Document | What it is |
+| --- | --- |
+| [Windows Diagnostics Reference](reference/windows-diagnostic-reference.md) | Per-command reference for `ipconfig /all`, `ping`, `tracert`, `nslookup`, `Test-NetConnection` and `sfc /scannow`: purpose, example usage, normal and unusual results, and the next step |
+| [Microsoft 365 Ticket Scenarios](ticket-scenarios/help-desk-ticket-scenarios.md) | Two written troubleshooting procedures: a new employee who cannot sign in, and "access denied" on a shared document in Teams. Not performed in a live tenant |
+| [HR Shared Folder: Unable to Save (INC007)](ticket-scenarios/hr-shared-folder-inc007.md) | A simulated incident: SMB and NTFS permission checks for an HR user who can open but not save. Procedure only; no resolution is claimed |
 
 ---
 
@@ -71,7 +85,7 @@ All of it is backed by 56 numbered screenshots, grouped by stage.
 
 ## Status
 
-All eight labs are complete as documented. The Active Directory lab is ongoing and grows through separate, documented stages and tickets; department drive mapping is recorded as it stands: investigated, not yet fixed.
+All ten labs are complete as documented. The Active Directory lab is ongoing and grows through separate, documented stages and tickets; department drive mapping is recorded as it stands: investigated, not yet fixed.
 
 The direction is **IT Support / Help Desk → Cloud Support → DevOps**, built on practical, documented work.
 
