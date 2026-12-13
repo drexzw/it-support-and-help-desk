@@ -27,17 +27,41 @@ A simulated user (John Smith, account `jsmith`) reports that he forgot his passw
 
 ## Evidence
 
-| # | Screenshot | What it shows |
-| - | ---------- | ------------- |
-| 00 | [Admin Command Prompt](screenshots/00-command-prompt-admin.png) | Elevated Command Prompt opened |
-| 01 | [Existing users](screenshots/01-existing-users.png) | `net user` listing local accounts before `jsmith` exists |
-| 02 | [User created](screenshots/02-user-created.png) | `jsmith` created with `/add` |
-| 03 | [User information](screenshots/03-user-information.png) | `net user jsmith`: Account active = Yes, Password last set = 03/08/2026 14:02:35, Last logon = Never |
-| 04 | [Password reset](screenshots/04-password-reset.png) | Password reset command completed successfully |
-| 05 | [Password last set](screenshots/05-password-last-set.png) | Password last set changed to 03/08/2026 14:08:45, confirming the reset |
-| 06 | [Account disabled](screenshots/06-account-disabled.png) | `/active:no` applied, Account active = No |
-| 07 | [Account enabled](screenshots/07-account-enabled.png) | `/active:yes` applied, Account active = Yes |
-| 08 | [User deleted](screenshots/08-user-deleted.png) | Test account removed, no longer listed by `net user` |
+![Elevated Command Prompt opened](screenshots/00-command-prompt-admin.png)
+
+*Screenshot 00: Elevated Command Prompt opened*
+
+![net user listing local accounts before jsmith exists](screenshots/01-existing-users.png)
+
+*Screenshot 01: `net user` listing local accounts before `jsmith` exists*
+
+![jsmith created with /add](screenshots/02-user-created.png)
+
+*Screenshot 02: `jsmith` created with `/add`*
+
+![net user jsmith: Account active = Yes, Password last set = 03/08/2026 14:02:35, Last logon = Never](screenshots/03-user-information.png)
+
+*Screenshot 03: `net user jsmith`: Account active = Yes, Password last set = 03/08/2026 14:02:35, Last logon = Never*
+
+![Password reset command completed successfully](screenshots/04-password-reset.png)
+
+*Screenshot 04: Password reset command completed successfully*
+
+![Password last set changed to 03/08/2026 14:08:45, confirming the reset](screenshots/05-password-last-set.png)
+
+*Screenshot 05: Password last set changed to 03/08/2026 14:08:45, confirming the reset*
+
+![/active:no applied, Account active = No](screenshots/06-account-disabled.png)
+
+*Screenshot 06: `/active:no` applied, Account active = No*
+
+![/active:yes applied, Account active = Yes](screenshots/07-account-enabled.png)
+
+*Screenshot 07: `/active:yes` applied, Account active = Yes*
+
+![Test account removed, no longer listed by net user](screenshots/08-user-deleted.png)
+
+*Screenshot 08: Test account removed, no longer listed by `net user`*
 
 Dates are shown as displayed by the system (DD/MM/YYYY).
 
