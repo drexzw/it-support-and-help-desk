@@ -72,17 +72,19 @@ Every command run during the lab, grouped by phase, is in [`docs/commands.md`](d
 ## Implementation Walkthrough
 
 ### 1. Create the User & Assign Groups
-`screenshots/01-create-and-add-user.png`
+![Create and add user](screenshots/01-create-and-add-user.png)
 
 Created the `jwill` account with `sudo adduser jwill`, set full name (Jason Will), and added the account to the `front-desk-staff` group with `usermod -aG front-desk-staff jwill`. Verified group membership with `id jwill` and `groups jwill`.
 
 ### 2. Confirm Least Privilege
-`screenshots/02-change-password-policy.png`
+![Change password policy](screenshots/02-change-password-policy.png)
 
 Confirmed `jwill` does **not** have sudo rights (`sudo -U jwill -l` → "not allowed to run sudo") before moving into password policy configuration.
 
 ### 3. Set Password Aging Policy
-`screenshots/02-change-password-policy.png`, `screenshots/03-password-aging-policy.png`
+![Change password policy](screenshots/02-change-password-policy.png)
+
+![Password aging policy](screenshots/03-password-aging-policy.png)
 
 Applied a per-user aging policy with:
 ```
@@ -97,7 +99,7 @@ PASS_WARN_AGE   14
 This enforces a 90-day max password age, a 7-day minimum between changes (to prevent password cycling), and a 14-day expiry warning.
 
 ### 4. Harden SSH — Move Off the Default Port
-`screenshots/04-ssh-port-change-socket-override-fix.png`
+![Ssh port change socket override fix](screenshots/04-ssh-port-change-socket-override-fix.png)
 
 Edited `/etc/ssh/sshd_config` and set the listening port to `2222`. Confirmed the change was staged with:
 ```
@@ -112,7 +114,9 @@ sudo systemctl restart ssh.socket
 After that, `ssh -p 2222 jwill@<server-ip>` connected and prompted for host key verification as expected. Full breakdown in [`docs/troubleshooting.md`](docs/troubleshooting.md).
 
 ### 5. Install and Configure the Firewall
-`screenshots/05-install-ufw.png`, `screenshots/06-configure-ufw-status.png`
+![Install ufw](screenshots/05-install-ufw.png)
+
+![Configure ufw status](screenshots/06-configure-ufw-status.png)
 
 UFW wasn't installed by default (`sudo: 'ufw': command not found`), so it was installed via `apt install ufw` along with its dependencies (`iptables`, `nftables`, etc.). Configured a default-deny posture:
 ```
@@ -124,7 +128,7 @@ sudo ufw enable
 Verified with `sudo ufw status verbose` — confirmed active, default deny incoming, and only 2222/tcp (v4 + v6) allowed in.
 
 ### 6. Set Up SSH Key-Based Authentication
-`screenshots/07-ssh-key-auth-setup.png`
+![Ssh key auth setup](screenshots/07-ssh-key-auth-setup.png)
 
 Backed up the working config first (`sudo cp /etc/ssh/sshd_config /etc/ssh/sshd_config.bak`), then built out the `.ssh` directory structure for key-based login:
 ```
@@ -136,7 +140,7 @@ chmod 600 ~/.ssh/authorized_keys
 Validated the edited config with `sudo sshd -t` before restarting the service (`systemctl restart ssh`) — catches syntax errors before they lock you out of the session.
 
 ### 7. Restrict SSH Access by User
-`screenshots/08-restrict-ssh-by-user.png`
+![Restrict ssh by user](screenshots/08-restrict-ssh-by-user.png)
 
 Locked SSH down further in `sshd_config`:
 ```
@@ -151,7 +155,7 @@ Match User jwill
 Root login is disabled, only key-based auth is allowed by default, and only two named accounts can connect at all. `jwill` specifically gets a tighter `MaxAuthTries 3` to feed into the Fail2ban jail below.
 
 ### 8. Configure Fail2ban
-`screenshots/09-fail2ban-jail-config.png`
+![Fail2ban jail config](screenshots/09-fail2ban-jail-config.png)
 
 Set up `/etc/fail2ban/jail.local` to monitor SSH:
 ```
@@ -165,12 +169,14 @@ bantime  = 1h
 Three failed attempts within a 10-minute window triggers a 1-hour IP ban.
 
 ### 9. Verify SSH Is Listening Correctly
-`screenshots/10-ssh-service-status.png`, `screenshots/11-ssh-port-listening-check.png`
+![Ssh service status](screenshots/10-ssh-service-status.png)
+
+![Ssh port listening check](screenshots/11-ssh-port-listening-check.png)
 
 Confirmed via `systemctl status ssh` that the service was active and the log line explicitly showed `Server listening on 0.0.0.0 port 2222`. Double-checked with `ss -tulpn | grep ssh`, confirming `sshd` bound to `0.0.0.0:2222`.
 
 ### 10. Test the SSH Hardening End-to-End
-`screenshots/12-ssh-access-verification.png`
+![Ssh access verification](screenshots/12-ssh-access-verification.png)
 
 Ran negative tests before positive ones:
 - `ssh jwill@<ip>` (no port) → refused — port 22 is closed, as expected.
@@ -181,7 +187,9 @@ Ran negative tests before positive ones:
 This confirmed the hardening was actually enforcing what it was supposed to: unauthorized users and the default port are both blocked, and key-based auth for the authorized account works.
 
 ### 11. Troubleshoot Fail2ban Startup Failure
-`screenshots/13-fail2ban-start-failure.png`, `screenshots/14-fail2ban-troubleshooting.png`
+![Fail2ban start failure](screenshots/13-fail2ban-start-failure.png)
+
+![Fail2ban troubleshooting](screenshots/14-fail2ban-troubleshooting.png)
 
 `systemctl start fail2ban` came up as `failed (Result: exit-code)`. Diagnosed with `fail2ban-client -t`, which returned:
 ```
@@ -190,7 +198,7 @@ ERROR - Failed during configuration: While reading from '/etc/fail2ban/jail.conf
 **Root cause:** a duplicate `[sshd]` section between the packaged `jail.conf` and the custom `jail.local`, left over from earlier edits/reinstalls. Attempted a package reinstall first (`apt-get install --reinstall fail2ban`), which didn't fully resolve it since the local override files persisted. Full breakdown, including the dead ends, in [`docs/troubleshooting.md`](docs/troubleshooting.md).
 
 ### 12. Resolve the Fail2ban Conflict
-`screenshots/15-fail2ban-fix-verification.png`
+![Fail2ban fix verification](screenshots/15-fail2ban-fix-verification.png)
 
 Fixed it by removing the stale local override files and rebuilding the jail config cleanly:
 ```
@@ -204,12 +212,12 @@ sudo fail2ban-client status sshd     # jail active, 0 currently banned
 **Lesson learned:** Fail2ban merges `jail.conf`, `jail.d/*.conf`, and `jail.local` — if the same section is defined in more than one of those, the parser fails outright rather than merging silently. Keeping all custom jail definitions in a single `jail.local` file (and clearing `jail.d`) avoids the conflict.
 
 ### 13. Final Firewall & Port Verification
-`screenshots/16-final-firewall-port-check.png`
+![Final firewall port check](screenshots/16-final-firewall-port-check.png)
 
 Re-ran `ss -tulpn` and `ufw status verbose` after the Fail2ban fix to confirm nothing had regressed: `sshd` still listening only on `2222`, UFW still active with default-deny incoming and only `2222/tcp` allowed.
 
 ### 14. Final Endpoint Readiness Check — jwill Account
-`screenshots/17-final-jwill-account-verification.png`
+![Final jwill account verification](screenshots/17-final-jwill-account-verification.png)
 
 Completed the onboarding by provisioning `jwill`'s own SSH key access and proving the security controls hold under real conditions:
 ```
