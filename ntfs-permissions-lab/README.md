@@ -89,6 +89,46 @@ The purpose of this test was to verify that Windows correctly denied unauthorize
 
 This is an important part of permissions troubleshooting because simply assigning permissions is not enough; the resulting access behavior must also be verified.
 
+## Screenshots
+
+Screenshots in the order they were captured. Each caption names what the file is called; the procedure above explains the steps.
+
+![The AWS Windows instance used for the lab](screenshots/01-aws-windows-instance.png)
+
+*Screenshot 01: The AWS Windows instance used for the lab*
+
+![Local users on the system](screenshots/02-users.png)
+
+*Screenshot 02: Local users on the system*
+
+![NTFS permissions configured with icacls](screenshots/03-icacls-permissions-setup.png)
+
+*Screenshot 03: NTFS permissions configured with icacls*
+
+![Alice's read-only access test](screenshots/04-alice-read-only-access-test.png)
+
+*Screenshot 04: Alice's read-only access test*
+
+![Bob's modify access test](screenshots/05-bob-modify-access-test.png)
+
+*Screenshot 05: Bob's modify access test*
+
+![Bob's delete test](screenshots/06-bob-delete-test.png)
+
+*Screenshot 06: Bob's delete test*
+
+![Alice retested after the permissions fix](screenshots/07-alice-retest-after-fix.png)
+
+*Screenshot 07: Alice retested after the permissions fix*
+
+![Final ACL verification](screenshots/08-verify-final-acl.png)
+
+*Screenshot 08: Final ACL verification*
+
+![Adminuser Full Control test](screenshots/09-adminuser-fullcontrol-test.png)
+
+*Screenshot 09: Adminuser Full Control test*
+
 ## Troubleshooting Approach
 
 The permissions issue was approached systematically:
