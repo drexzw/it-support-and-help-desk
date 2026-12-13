@@ -224,6 +224,63 @@ screenshots/
 └── 06-troubleshooting/
 ```
 
+### 1. User management
+
+![Group membership verification](screenshots/01-user-management/01-group-membership-verification.png)
+
+*Group membership verification*
+
+### 2. Directory structure
+
+![Shared company directory structure created with mkdir](screenshots/02-directory-structure/01-mkdir-shared-company-structure.png)
+
+*Shared company directory structure created with mkdir*
+
+### 3. Ownership
+
+![Directory ownership before and after chown](screenshots/03-ownership/01-chown-before-after.png)
+
+*Directory ownership before and after chown*
+
+### 4. Permissions
+
+![Permissions before and after chmod (770 and 777)](screenshots/04-permissions/01-chmod-770-777-before-after.png)
+
+*Permissions before and after chmod (770 and 777)*
+
+![Test files created](screenshots/04-permissions/02-test-files-created.png)
+
+*Test files created*
+
+![File ownership inside the directories](screenshots/04-permissions/03-file-ownership-inside-directories.png)
+
+*File ownership inside the directories*
+
+### 5. Access testing
+
+![John Smith access test](screenshots/05-access-testing/01-john-smith-access-test.png)
+
+*John Smith access test*
+
+![Sarah Johnson access test](screenshots/05-access-testing/02-sarah-johnson-access-test.png)
+
+*Sarah Johnson access test*
+
+![Michael Brown access test](screenshots/05-access-testing/03-michael-brown-access-test.png)
+
+*Michael Brown access test*
+
+### 6. Troubleshooting
+
+![Problem reproduced and diagnosed: missing group membership](screenshots/06-troubleshooting/01-repro-and-diagnosis-group-membership-missing.png)
+
+*Problem reproduced and diagnosed: missing group membership*
+
+![Fix applied and verified](screenshots/06-troubleshooting/02-fix-applied-and-verified.png)
+
+*Fix applied and verified*
+
+
 ---
 
 ## Documentation
