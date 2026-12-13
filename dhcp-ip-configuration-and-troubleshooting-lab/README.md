@@ -66,14 +66,29 @@ An ENI is a virtual network interface that can be attached to an EC2 instance. A
 
 ## Screenshots
 
-| # | Screenshot | Description |
-|---|---|---|
-| 01 | `01-baseline-config.png` | Both adapters healthy, DHCP-assigned (`ipconfig /all`) |
-| 02 | `02-baseline-connectivity.png` | Loopback, gateway, internet, and DNS tests all passing |
-| 03 | `03-misconfigured-static-ip.png` | Test-NIC manually set to a static IP outside the valid subnet |
-| 04 | `04-failed-gateway-ping.png` | Ping to the expected gateway fails — 100% loss |
-| 05 | `05-diagnosis-static-ip-found.png` | IPv4 Properties dialog confirming the misconfigured static IP |
-| 06 | `06-dhcp-fix-applied.png` | Release/renew on Test-NIC — valid DHCP-assigned IP restored |
+![Both adapters healthy, DHCP-assigned (ipconfig /all)](screenshots/01-baseline-config.png)
+
+*Screenshot 01: Both adapters healthy, DHCP-assigned (`ipconfig /all`)*
+
+![Loopback, gateway, internet, and DNS tests all passing](screenshots/02-baseline-connectivity.png)
+
+*Screenshot 02: Loopback, gateway, internet, and DNS tests all passing*
+
+![Test-NIC manually set to a static IP outside the valid subnet](screenshots/03-misconfigured-static-ip.png)
+
+*Screenshot 03: Test-NIC manually set to a static IP outside the valid subnet*
+
+![Ping to the expected gateway fails — 100% loss](screenshots/04-failed-gateway-ping.png)
+
+*Screenshot 04: Ping to the expected gateway fails — 100% loss*
+
+![IPv4 Properties dialog confirming the misconfigured static IP](screenshots/05-diagnosis-static-ip-found.png)
+
+*Screenshot 05: IPv4 Properties dialog confirming the misconfigured static IP*
+
+![Release/renew on Test-NIC — valid DHCP-assigned IP restored](screenshots/06-dhcp-fix-applied.png)
+
+*Screenshot 06: Release/renew on Test-NIC — valid DHCP-assigned IP restored*
 
 *A final post-fix connectivity re-test (ping to the restored gateway) was not captured as a separate screenshot; screenshot 06 confirms the adapter received a valid DHCP lease and gateway, but a dedicated ping-based verification screenshot is not pictured.*
 
